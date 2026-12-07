@@ -1,3 +1,4 @@
+import {unstable_cache} from 'next/cache'
 import {client, urlFor} from './sanity/client'
 
 type Span = {text?: string; marks?: string[]}
@@ -95,31 +96,67 @@ export function toSections(body: any[] = []): BlogSection[] {
 }
 
 
-export async function getBlogPosts(): Promise<BlogPost[]> {
-  const posts = await client.fetch<SanityPost[]>(`*[_type == "post" && defined(slug.current)] | order(publishedAt desc) {
-    _id, title, slug, excerpt, mainImage, publishedAt, body,
-    "categories": coalesce(categories[]->{title}, [category->{title}])
-  }`)
+// Caché compartida por todo el blog: se renueva cada hora y, con el webhook
+// de Sanity, también al publicar (revalidateTag('blog')).
+const BLOG_CACHE = {revalidate: 3600, tags: ['blog']}
+const CATEGORIES = `"categories": coalesce(categories[]->{title}, [category->{title}])`
 
-  return posts.map(post => {
-    const sections = toSections(post.body || [])
-    return {
-      slug: post.slug.current,
-      category: post.categories?.[0]?.title || 'Notas técnicas',
-      title: post.title,
-      summary: post.excerpt || sections[0]?.text.slice(0, 180) || '',
-      date: formatDate(post.publishedAt),
-      readTime: estimateReadTime(sections),
-      image: post.mainImage ? urlFor(post.mainImage).width(1200).height(630).fit('crop').url() : undefined,
-      imageAlt: post.title,
-      sections,
-    }
-  })
+export type BlogPostSummary = Omit<BlogPost, 'sections'>
+
+export type BlogSlug = {slug: string; publishedAt: string; updatedAt: string}
+
+function toSummary(post: SanityPost, sections: BlogSection[]): BlogPostSummary {
+  return {
+    slug: post.slug.current,
+    category: post.categories?.[0]?.title || 'Notas técnicas',
+    title: post.title,
+    summary: post.excerpt || sections[0]?.text.slice(0, 180) || '',
+    date: formatDate(post.publishedAt),
+    readTime: estimateReadTime(sections),
+    image: post.mainImage ? urlFor(post.mainImage).width(1200).height(630).fit('crop').url() : undefined,
+    imageAlt: post.title,
+  }
 }
 
+// Lista del blog sin el cuerpo de cada post. Para calcular el resumen y el
+// tiempo de lectura igual que antes se pide solo el texto de los bloques (sin
+// tablas ni formato, que no cuentan) y se guarda en caché el resultado ya
+// procesado, que pesa unos KB: Sanity se consulta como máximo una vez por hora.
+export const getBlogPostSummaries = unstable_cache(
+  async (): Promise<BlogPostSummary[]> => {
+    const posts = await client.fetch<SanityPost[]>(`*[_type == "post" && defined(slug.current)] | order(publishedAt desc) {
+      _id, title, slug, excerpt, mainImage, publishedAt, ${CATEGORIES},
+      "body": body[_type == "block"]{_type, style, "children": children[]{text}}
+    }`)
+    return posts.map(post => toSummary(post, toSections(post.body || [])))
+  },
+  ['blog-post-summaries'],
+  BLOG_CACHE,
+)
+
+// Un solo post con su cuerpo completo (~20 KB en lugar de todo el blog).
 export async function getBlogPostBySlug(slug: string): Promise<BlogPost | null> {
-  const all = await getBlogPosts()
-  return all.find(post => post.slug === slug) || null
+  const post = await client.fetch<SanityPost | null>(
+    `*[_type == "post" && slug.current == $slug][0] {
+      _id, title, slug, excerpt, mainImage, publishedAt, body, ${CATEGORIES}
+    }`,
+    {slug},
+    {next: BLOG_CACHE},
+  )
+  if (!post) return null
+  const sections = toSections(post.body || [])
+  return {...toSummary(post, sections), sections}
+}
+
+// Solo slugs y fechas: para generateStaticParams y el sitemap.
+export async function getBlogSlugs(): Promise<BlogSlug[]> {
+  return client.fetch<BlogSlug[]>(
+    `*[_type == "post" && defined(slug.current)] | order(publishedAt desc) {
+      "slug": slug.current, publishedAt, "updatedAt": _updatedAt
+    }`,
+    {},
+    {next: BLOG_CACHE},
+  )
 }
 
 export {BLOCK_SCHEDULE}
