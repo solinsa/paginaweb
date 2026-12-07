@@ -1,5 +1,9 @@
 # Despliegue de solinsa.mx en el VPS (Coolify Cloud)
 
+> **Estado (07/12/2026):** en producción en el VPS. App Coolify `paginaweb` (uuid `vtixdyqco2waatavjmh6eexn`, proyecto Aplicaciones), auto-deploy en cada push a `main` vía la GitHub App `solinsa-coolify`. DNS cambiado con `ops/dns-solinsa.sh vps`.
+>
+> **Regresar a Vercel:** `./ops/dns-solinsa.sh vercel` (solo sirve si el proyecto de Vercel está reactivado). Ver estado: `./ops/dns-solinsa.sh estado`.
+
 Mover el sitio de Vercel al VPS **OVH-1** (`144.217.95.180`), donde ya viven Tableros, Control y Nómina. Cloudflare sigue siendo el DNS; solo cambian los registros del sitio.
 
 ## Por qué VPS y no Cloudflare Workers/Pages
