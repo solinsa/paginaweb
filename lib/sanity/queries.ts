@@ -54,7 +54,7 @@ export async function getPosts(): Promise<Post[]> {
   return client.fetch(
     groq`*[_type == "post"] | order(publishedAt desc) { ${POST_FIELDS} }`,
     {},
-    { next: { revalidate: 3600 } }
+    { next: { revalidate: 3600, tags: ['blog'] } }
   );
 }
 
@@ -62,7 +62,7 @@ export async function getPost(slug: string): Promise<Post | null> {
   return client.fetch(
     groq`*[_type == "post" && slug.current == $slug][0] { ${POST_FIELDS} }`,
     { slug },
-    { next: { revalidate: 3600 } }
+    { next: { revalidate: 3600, tags: ['blog'] } }
   );
 }
 
@@ -70,7 +70,7 @@ export async function getPostSlugs(): Promise<string[]> {
   return client.fetch(
     groq`*[_type == "post" && defined(slug.current)].slug.current`,
     {},
-    { next: { revalidate: 3600 } }
+    { next: { revalidate: 3600, tags: ['blog'] } }
   );
 }
 
@@ -78,7 +78,7 @@ export async function getPostsByCategory(categorySlug: string): Promise<Post[]> 
   return client.fetch(
     groq`*[_type == "post" && category->slug.current == $categorySlug] | order(publishedAt desc) { ${POST_FIELDS} }`,
     { categorySlug },
-    { next: { revalidate: 3600 } }
+    { next: { revalidate: 3600, tags: ['blog'] } }
   );
 }
 
@@ -88,7 +88,7 @@ export async function getCategories(): Promise<Category[]> {
   return client.fetch(
     groq`*[_type == "category"] | order(order asc) { ${CATEGORY_FIELDS} }`,
     {},
-    { next: { revalidate: 3600 } }
+    { next: { revalidate: 3600, tags: ['blog'] } }
   );
 }
 
@@ -96,7 +96,7 @@ export async function getCategory(slug: string): Promise<Category | null> {
   return client.fetch(
     groq`*[_type == "category" && slug.current == $slug][0] { ${CATEGORY_FIELDS} }`,
     { slug },
-    { next: { revalidate: 3600 } }
+    { next: { revalidate: 3600, tags: ['blog'] } }
   );
 }
 
@@ -107,7 +107,7 @@ export async function getLatestPosts(limit: number = 7): Promise<Post[]> {
   return client.fetch(
     groq`*[_type == "post"] | order(publishedAt desc) [0...$limit] { ${POST_FIELDS} }`,
     { limit },
-    { next: { revalidate: 3600 } }
+    { next: { revalidate: 3600, tags: ['blog'] } }
   );
 }
 
@@ -116,7 +116,7 @@ export async function getFeaturedPost(): Promise<Post | null> {
   return client.fetch(
     groq`*[_type == "post"] | order(publishedAt desc) [0] { ${POST_FIELDS} }`,
     {},
-    { next: { revalidate: 3600 } }
+    { next: { revalidate: 3600, tags: ['blog'] } }
   );
 }
 
@@ -131,12 +131,12 @@ export async function getRelatedPosts(
     return client.fetch(
       groq`*[_type == "post" && slug.current != $slug] | order(publishedAt desc) [0...$limit] { ${POST_FIELDS} }`,
       { slug, limit },
-      { next: { revalidate: 3600 } }
+      { next: { revalidate: 3600, tags: ['blog'] } }
     );
   }
   return client.fetch(
     groq`*[_type == "post" && slug.current != $slug && category->slug.current == $categorySlug] | order(publishedAt desc) [0...$limit] { ${POST_FIELDS} }`,
     { slug, categorySlug, limit },
-    { next: { revalidate: 3600 } }
+    { next: { revalidate: 3600, tags: ['blog'] } }
   );
 }
